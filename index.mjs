@@ -3,9 +3,19 @@ export default {
  async fetch(request,env){
   const url = new URL(request.url)
   if (url.pathname !== '/api/enquiries') return env.ASSETS.fetch(request)
-  const result = status => Response.json({received:status===201},{status,headers:{'Cache-Control':'no-store'}})
+  const origin = request.headers.get('Origin')
+  const headers = {'Cache-Control':'no-store', 'Vary':'Origin'}
+  const result = status => Response.json({received:status===201},{status,headers})
+  if (origin === 'https://yiding-se.github.io') {
+   headers['Access-Control-Allow-Origin'] = origin
+   if (request.method === 'OPTIONS') {
+    return new Response(null,{status:204, headers:{
+     ...headers, 'Access-Control-Allow-Methods':'POST', 'Access-Control-Allow-Headers':'Content-Type'
+    }})
+   }
+  }
   if (request.method !== 'POST') return result(405)
-  if (request.headers.get('Origin')!==url.origin) return result(403)
+  if (origin !== url.origin && !headers['Access-Control-Allow-Origin']) return result(403)
   if (request.headers.get('Content-Type')?.split(';')[0]!=='application/json') return result(415)
   if (+request.headers.get('Content-Length')>32000) return result(413)
   if(!env.ENQUIRIES) return result(503)
